@@ -1,5 +1,71 @@
 # VIctory on NVIDIA
 
+## This branch: a 16 GB RAM / 8 GB NVIDIA laptop (`laptop-16gb`)
+
+This branch of [trustno1-coder/VIctory-NVIDIA](https://github.com/trustno1-coder/VIctory-NVIDIA)
+runs the title on a laptop with half the RAM upstream asks for (16 GB, not 32)
+and an 8 GB card, and stops the game itself before it can starve the PC of
+memory. Everything below is one machine's measurement, not checked by anyone
+else.
+
+**Tested on:** AMD Ryzen 9 9955HX, NVIDIA GeForce RTX 5060 Laptop GPU (8 GB,
+driver 582.05; an AMD Radeon 610M beside it), 16 GB of RAM (15.3 GB usable),
+Windows 11, a page file of 32-48 GB. Series S profile, DLSS Performance,
+frame rate capped at 15.
+
+### Where it stands (2026-11-27)
+
+| | |
+|---|---|
+| **Speed in the world** | **median 15.0 fps, 90 % of samples at 14.6 or more** over 12.5 minutes in the world (146 five-second samples of the layer's rendered-frame line, 4,400-4,600 draws a frame; diagnostics build, capped at 15). Uncapped, the release build ran 3-16 fps. Played by hand over Chrome Remote Desktop, whose stream showed only about one picture every 2 seconds: the rendered rate is the layer's count on the laptop, not what the stream showed. |
+| **Cutscenes** | **slow: 1-2 fps**, down to 0.7. A scene change copies about 630 MB in a second (25-45 MB in play), and 16 GB of RAM pages to disk under it. One run's cutscene start ran free RAM down to 49 MB, and the guard below stopped the game. |
+| **Stability** | longest session 15 minutes, no crash; closed by hand. |
+| **Picture** | the title's ray tracing does not run: interiors and shade get the fork's estimate of that light (`VICTORY_AMBIENT=1`), so some places look flat or unlit. 83 % of the title's draws are drawn; one compute program does not translate on NVIDIA (wave64), and its draws are dropped. |
+
+### What this branch changes over upstream
+
+1. **A ceiling on the game's RAM** (`VICTORY_WORKING_SET_MB`,
+   `crates/victory-loader/src/working_set.rs`, ported from
+   [Vice-Tay](https://github.com/TaynanGT/Vice-Tay)): past it Windows trims
+   the game's own pages instead of the desktop's. RAM − 11.6 GB, at least 3 GB
+   (4,017 MB here).
+2. **Title-buffer copies kept on the card** (`VICTORY_CARD_BUFFERS_MB=2048`).
+   In this fork a copy past that limit is kept in the PC's RAM as memory shared
+   with the card (`shadow.rs`, `card_for`). At 256 MB that put 3.9 GB of them
+   in RAM within two minutes and the world ran at 1-2 fps; at 2048, 3-16 fps.
+3. **Textures to 60 % of the card's budget** (`VICTORY_TEXTURE_ROOM_PERCENT=60`):
+   at 75 % textures plus 1.9 GB of render targets went past the 7,042 MB budget
+   and the device was removed in the world load.
+4. **The rest of Vice-Tay's 16 GB laptop settings**, which exist in this fork:
+   game files read past Windows' file cache (`VICTORY_DSTORAGE_IO=direct`),
+   title buffers used in place (`VICTORY_INPLACE=2`), texture levels given card
+   memory as they are written (`VICTORY_LEVELS_ON_DEMAND=1`).
+5. **A 15 fps cap and the full light estimate** (`VICTORY_AMBIENT=1`): an even
+   pace instead of 3-16, and less dark interiors for next to no frame time.
+6. **A memory guard** (`scripts/laptop/guard.ps1`): it watches the game every
+   second and force-stops it when free RAM stays under 500 MB for 10 s (or under
+   200 MB for 3 s), Windows' commit passes 95 %, or the card's memory passes
+   88 %. It exists so the game cannot take a remote desktop session down with
+   it. Each stop and its reason go to `scripts/laptop/guard.log`.
+
+### How to reproduce it
+
+1. Set the page file to at least 32 GB, as administrator, then restart (16 GB of
+   RAM is not enough commit for the title on its own):
+   ```powershell
+   Get-CimInstance Win32_ComputerSystem | Set-CimInstance -Property @{AutomaticManagedPagefile = $false}
+   $pf = Get-CimInstance Win32_PageFileSetting
+   if (-not $pf) { $pf = New-CimInstance -ClassName Win32_PageFileSetting -Property @{Name = 'C:\pagefile.sys'} }
+   $pf | Set-CimInstance -Property @{InitialSize = 32768; MaximumSize = 49152}
+   ```
+2. Clone this branch, copy `victory.example.toml` to `victory.toml` and set
+   `game_dir` to your own copy's folder (outside the repository).
+3. `.\Get-NVIDIA-DLSS.cmd` once (NVIDIA's DLSS files, from NVIDIA).
+4. `cargo build --release --locked -p victory`
+5. `.\scripts\laptop\play-laptop.ps1 -Exe '<your folder>\game_scarlett_master.exe'`
+   (the guard starts with it). Close other programs first: Edge, Steam, the
+   NVIDIA overlay and the like give back 1-1.5 GB.
+
 ## Quick start: how to run it
 
 **1. Have these first**

@@ -82,3 +82,6 @@ Thumbs.db
 # What the F1 menu saved
 /victory-settings.txt
 /victory-settings.*.txt
+
+# The memory guard's log (scripts/laptop/guard.ps1)
+/scripts/laptop/guard.log
