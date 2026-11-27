@@ -48,72 +48,18 @@ frame rate capped at 15.
    88 %. It exists so the game cannot take a remote desktop session down with
    it. Each stop and its reason go to `scripts/laptop/guard.log`.
 
-### How to reproduce it
+### No game files
 
-1. Set the page file to at least 32 GB, as administrator, then restart (16 GB of
-   RAM is not enough commit for the title on its own):
-   ```powershell
-   Get-CimInstance Win32_ComputerSystem | Set-CimInstance -Property @{AutomaticManagedPagefile = $false}
-   $pf = Get-CimInstance Win32_PageFileSetting
-   if (-not $pf) { $pf = New-CimInstance -ClassName Win32_PageFileSetting -Property @{Name = 'C:\pagefile.sys'} }
-   $pf | Set-CimInstance -Property @{InitialSize = 32768; MaximumSize = 49152}
-   ```
-2. Clone this branch, copy `victory.example.toml` to `victory.toml` and set
-   `game_dir` to your own copy's folder (outside the repository).
-3. `.\Get-NVIDIA-DLSS.cmd` once (NVIDIA's DLSS files, from NVIDIA).
-4. `cargo build --release --locked -p victory`
-5. `.\scripts\laptop\play-laptop.ps1 -Exe '<your folder>\game_scarlett_master.exe'`
-   (the guard starts with it). Close other programs first: Edge, Steam, the
-   NVIDIA overlay and the like give back 1-1.5 GB.
-
-## Quick start: how to run it
-
-**1. Have these first**
-
-- Windows 10 or 11, 32 GB of RAM or more, an SSD, and an NVIDIA GeForce RTX
-  card with a recent driver.
-- [Rust](https://rustup.rs) and the
-  [Visual Studio Build Tools](https://visualstudio.microsoft.com/visual-cpp-build-tools/)
-  with "Desktop development with C++" (the layer is built on your PC the
-  first time you start it).
-- **Your own dump** of the title's Xbox Series build v1.0.2.1: the folder
-  with `game_scarlett_master.exe`. This repository contains no game files.
-
-**2. Run these in PowerShell**
-
-```powershell
-git clone https://github.com/trustno1-coder/VIctory-NVIDIA
-cd VIctory-NVIDIA
-.\Get-NVIDIA-DLSS.cmd
-powershell -ExecutionPolicy Bypass -File scripts\play-nvidia.ps1 -Exe 'D:\Games\MyDump\game_scarlett_master.exe'
-```
-
-- Put the path to **your** `game_scarlett_master.exe` in the last line.
-- `Get-NVIDIA-DLSS.cmd` is needed once. It downloads NVIDIA's DLSS and frame
-  generation files (about 70 MB) from NVIDIA's own GitHub; they are NVIDIA's
-  and are not part of this repository. Skip it and the game still runs, with
-  its own upscaling and no frame generation.
-- The first start builds the layer, which takes a few minutes. After that the
-  last line alone starts the game.
-
-**3. In the game**
-
-- **F1** brings up the settings menu (arrow keys pick and change, Enter does
-  it): DLSS, frame generation, frame rate cap and more.
-- **F3** shows the stats panel (frame rate, frame generation, draws, GPU and
-  memory numbers).
-
-Options, requirements in full and the details are under
-[How to run it](#how-to-run-it).
+> **This repository contains no game files, code or assets, and no build of
+> the game.** It is a compatibility layer: when it runs, it reads only the files
+> of the user's own legally obtained copy, from a folder outside the
+> repository. NVIDIA's DLSS files are not in it either. It is not affiliated
+> with or endorsed by the title's developer or publisher, nor by NVIDIA. See
+> [docs/asset-policy.md](docs/asset-policy.md).
 
 A fork of [VIctory](https://github.com/Marvisak/VIctory), a compatibility layer
 that runs an Xbox Series title natively on Windows from files **you** supply,
 tuned for **NVIDIA RTX** cards.
-
-> **This repository contains no game files, code or assets.** You need your
-> own legally obtained copy of the title. It is not affiliated with or endorsed
-> by the title's developer or publisher, nor by NVIDIA. See
-> [docs/asset-policy.md](docs/asset-policy.md).
 
 ## Built from many projects, and from running every one of them
 
@@ -280,52 +226,6 @@ What is known to be wrong:
   window; it goes when the PC restarts.
 - What foxhound lists as wrong (the heat-haze pass left out, hitches in
   cutscenes) applies here too.
-
-## How to run it
-
-You need Windows 10 or 11 (x64), a CPU with AVX2, 32 GB of RAM or more, an
-SSD, an NVIDIA GeForce RTX card with a recent driver (RTX 40 or later for frame
-generation, with hardware-accelerated GPU scheduling on; more than 2x needs an
-RTX 50), [Rust](https://rustup.rs) (the toolchain is pinned), the Visual Studio
-Build Tools with "Desktop development with C++", and **your own dump** of the
-title's Xbox Series build v1.0.2.1 (the folder with
-`game_scarlett_master.exe`).
-
-```powershell
-git clone https://github.com/trustno1-coder/VIctory-NVIDIA
-cd VIctory-NVIDIA
-copy victory.example.toml victory.toml      # then set game_dir to your dump's folder, outside this one
-.\Get-NVIDIA-DLSS.cmd                        # once: NVIDIA's DLSS and frame generation files, about 70 MB
-scripts\play-nvidia.ps1 -Exe 'D:\Games\MyDump\game_scarlett_master.exe'
-```
-
-The first start builds the layer (a few minutes). `Get-NVIDIA-DLSS.cmd` gets
-NVIDIA's files from
-[NVIDIA-RTX/Streamline](https://github.com/NVIDIA-RTX/Streamline) into
-`nvidia-sdk\` (git-ignored). They are NVIDIA's, under NVIDIA's licences, which
-are saved beside them; this repository does not carry them and may not. Nothing
-is downloaded unless you run that file; `VICTORY_STREAMLINE_DIR` names another
-folder if you have the Streamline SDK already.
-
-`scripts\play-nvidia.ps1` is `scripts\play-foxhound.ps1` under the name this
-fork has always had; its options:
-
-| Option | What |
-|---|---|
-| *(none)* | Series X profile, 2560x1440, DLSS Quality, no frame rate cap, frame generation ready but off |
-| `-FrameGen`, `-FrameGenX 4` | frame generation on from the start, 2 to 6 frames shown for each one rendered |
-| `-Dlss off` / `dlaa` / `balanced` / `performance` | the title's own upscaling, or another DLSS mode |
-| `-Fps 60` | a frame rate cap (30 is the title's own) |
-| `-SeriesS` | the Series S profile: 1280x720 inside, faster, softer |
-| `-Res 1080to1440` / `4k` | scene at 1080p upscaled by the title / the stock 3840x2160 output |
-| `-NoFrameGenReady` | frame generation only with `-FrameGen` (it is otherwise made ready at every start, so the menu can switch it) |
-| `-Build diag` | the diagnostics build (slower; captures, timelines, recording time in the F3 panel) |
-| `-More @{VICTORY_X='1'}` | add or override any switch |
-
-What the F1 menu saved (`victory-settings.txt`) goes over these at every start;
-delete that file to go back to them. Full screen: start the game, then run
-`.\scripts\fullscreen.ps1` in another window. Logs go to
-`%LOCALAPPDATA%\victory\logs`, saves to `%LOCALAPPDATA%\victory\data`.
 
 ## How it works, and the findings
 
